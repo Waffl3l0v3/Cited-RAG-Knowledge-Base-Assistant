@@ -1,23 +1,30 @@
 from pathlib import Path
 import json
+import pickle
 
 from langchain_community.document_loaders import PyPDFDirectoryLoader
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_chroma import Chroma
+from langchain_community.retrievers import BM25Retriever
 
 from embedding import get_embedding
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 CHROMA_PATH = BASE_DIR / "vector_db"
+BM25_INDEX_PATH = BASE_DIR / "bm25_index.pkl"
 DATA_PATH_UPLOAD = BASE_DIR / "data" / "uploads"
 DATA_PATH_PROCESSED = BASE_DIR / "data" / "processed"
+
 
 def ingest_doc():
     documents = load_documents()
     process_pdfs(documents)
+
     chunks = split_docs(documents)
+    add_to_bm25(chunks)
     add_to_chroma(chunks)
+    
 
 def load_documents():
     document_loader  = PyPDFDirectoryLoader(str(DATA_PATH_UPLOAD))
@@ -25,8 +32,8 @@ def load_documents():
 
 def split_docs(documents : list[Document]):
     text_splitter = RecursiveCharacterTextSplitter(
-        chunk_size = 800,
-        chunk_overlap = 100,
+        chunk_size = 1000,
+        chunk_overlap = 200,
         length_function = len,
         is_separator_regex = False
     )
@@ -46,7 +53,7 @@ def add_to_chroma(chunks):
     # Add or Update the documents.
     existing_items = db.get(include=[])  # IDs are always included by default
     existing_ids = set(existing_items["ids"])
-    print(f"Number of existing documents in DB: {len(existing_ids)}")
+    # print(f"Number of existing documents in DB: {len(existing_ids)}")
 
     # Only add documents that don't exist in the DB.
     new_chunks = []
@@ -87,6 +94,13 @@ def calculate_chunk_ids(chunks):
         # print(chunks)
 
     return chunks
+
+def add_to_bm25(page_docs):
+    bm25_retriever = BM25Retriever.from_documents(page_docs)
+
+    with open(BM25_INDEX_PATH, "wb") as f:
+        pickle.dump(bm25_retriever, f)
+
 
 def process_pdfs(documents:list[Document]):
     DATA_PATH_PROCESSED.mkdir(parents=True, exist_ok=True)
