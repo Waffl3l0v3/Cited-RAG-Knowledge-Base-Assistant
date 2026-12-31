@@ -7,6 +7,7 @@ from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_chroma import Chroma
 from langchain_community.retrievers import BM25Retriever
+from langchain_core.runnables import RunnableLambda, RunnableParallel, RunnablePassthrough
 
 from embedding import get_embedding
 
@@ -22,8 +23,13 @@ def ingest_doc():
     process_pdfs(documents)
 
     chunks = split_docs(documents)
-    add_to_bm25(chunks)
-    add_to_chroma(chunks)
+    
+    parallel_indexer = RunnableParallel(
+        bm25=RunnableLambda(add_to_bm25),
+        vector=RunnableLambda(add_to_chroma),
+    )
+    results = parallel_indexer.invoke(chunks)
+    # Output: {'bm25': 'bm25_done', 'vector': 'vector_done'}
     
 
 def load_documents():

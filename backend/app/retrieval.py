@@ -69,16 +69,9 @@ def hybrid_search(query_dict):
     # res_bm25 = bm25_search(processed_query)
 
     fused_results = RRF(processed_query)
-
+    
     return {
         **query_dict, 
-        "rrf_results" : fused_results
+        "rrf_result" : fused_results
     }
-    
-
-    
-
-
-
-
     
